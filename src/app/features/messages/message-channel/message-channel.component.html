@@ -1,0 +1,129 @@
+<div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+  <h2 class="font-semibold text-white"># {{ channelName() }}</h2>
+  <div class="flex items-center gap-3 text-xs text-slate-400">
+    @if (connectionState() === 'reconnecting' || connectionState() === 'connecting') {
+      <span class="flex items-center gap-1 text-amber-400">
+        <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span>
+        Reconectando...
+      </span>
+    }
+    @if (otherOnlineCount() > 0) {
+      <span class="flex items-center gap-1">
+        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+        {{ otherOnlineCount() }} online
+      </span>
+    }
+  </div>
+</div>
+
+<div #scrollContainer (scroll)="onScroll()" class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+  @if (loadingMore()) {
+    <p class="text-center text-xs text-slate-500">Carregando mensagens...</p>
+  }
+
+  @if (loadingInitial()) {
+    <p class="text-slate-400">Carregando...</p>
+  } @else {
+    @if (!hasMore() && messages().length > 0) {
+      <p class="text-center text-xs text-slate-600">Início da conversa</p>
+    }
+
+    @for (message of messages(); track message.id) {
+      <div class="group flex items-start justify-between gap-3 rounded px-2 py-1 hover:bg-slate-900/60">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline gap-2">
+            <span class="text-sm font-semibold text-slate-200">{{ authorLabel(message.author_id) }}</span>
+            <span class="text-xs text-slate-500">{{ message.created_at | date: 'short' }}</span>
+            @if (message.edited_at) {
+              <span class="text-xs text-slate-600">(editado)</span>
+            }
+          </div>
+
+          @if (editingId() === message.id) {
+            <form (ngSubmit)="submitEdit(message)" class="mt-1 flex items-center gap-2">
+              <input
+                [(ngModel)]="editValue"
+                name="editValue"
+                class="flex-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+              <button type="submit" class="rounded bg-indigo-600 px-2 py-1 text-xs hover:bg-indigo-500">Salvar</button>
+              <button
+                type="button"
+                (click)="cancelEdit()"
+                class="rounded bg-slate-800 px-2 py-1 text-xs hover:bg-slate-700"
+              >
+                Cancelar
+              </button>
+            </form>
+          } @else {
+            <p class="whitespace-pre-wrap break-words text-sm text-slate-300">{{ message.content }}</p>
+          }
+
+          <div class="mt-1 flex flex-wrap items-center gap-1">
+            @for (reaction of reactionsFor(message.id); track reaction.emoji) {
+              <button
+                (click)="toggleReaction(message, reaction.emoji)"
+                class="rounded-full border px-2 py-0.5 text-xs"
+                [class.border-indigo-500]="reaction.reactedByMe"
+                [class.bg-indigo-600/30]="reaction.reactedByMe"
+                [class.border-slate-700]="!reaction.reactedByMe"
+              >
+                {{ reaction.emoji }} {{ reaction.count }}
+              </button>
+            }
+
+            <div class="relative">
+              <button
+                (click)="toggleEmojiPicker(message.id)"
+                class="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400 hover:text-white"
+              >
+                + 😀
+              </button>
+              @if (emojiPickerFor() === message.id) {
+                <div class="absolute z-10 mt-1 flex gap-1 rounded border border-slate-700 bg-slate-800 p-1">
+                  @for (emoji of quickEmojis; track emoji) {
+                    <button (click)="addReaction(message, emoji)" class="rounded px-1 hover:bg-slate-700">
+                      {{ emoji }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (readersLabel(message.id)) {
+            <p class="mt-0.5 text-[11px] text-slate-600">Visto por {{ readersLabel(message.id) }}</p>
+          }
+        </div>
+
+        @if (message.author_id === currentUserId()) {
+          <div class="hidden shrink-0 gap-2 text-xs text-slate-400 group-hover:flex">
+            <button (click)="startEdit(message)" class="hover:text-white">Editar</button>
+            <button (click)="deleteMessage(message)" class="hover:text-red-400">Excluir</button>
+          </div>
+        }
+      </div>
+    } @empty {
+      <p class="text-sm text-slate-500">Nenhuma mensagem ainda. Seja o primeiro a enviar!</p>
+    }
+  }
+
+  @if (errorMessage()) {
+    <p class="text-sm text-red-400">{{ errorMessage() }}</p>
+  }
+</div>
+
+<div class="h-5 px-4 text-xs italic text-slate-500">
+  {{ typingLabel() }}
+</div>
+
+<form (ngSubmit)="submitSend()" class="flex items-center gap-2 border-t border-slate-800 p-4">
+  <input
+    [(ngModel)]="newMessageContent"
+    (input)="onInputActivity()"
+    name="newMessageContent"
+    placeholder="Enviar mensagem em #{{ channelName() }}"
+    class="flex-1 rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+  />
+  <button type="submit" class="rounded bg-indigo-600 px-4 py-2 text-sm hover:bg-indigo-500">Enviar</button>
+</form>
